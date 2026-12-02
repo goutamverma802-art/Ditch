@@ -1,4 +1,4 @@
-```kotlin
+
 package com.metrolist.music.ditch.icons
 
 import android.content.ComponentName
@@ -291,4 +291,4 @@ object DitchIconManager {
         return inSampleSize
     }
 }
-```
+
