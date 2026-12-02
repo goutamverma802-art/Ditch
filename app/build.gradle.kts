@@ -1,3 +1,4 @@
+```kotlin
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
@@ -7,11 +8,16 @@ if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
 }
 
-val baseApplicationId = "com.metrolist.music"
-val applicationIdOverride = System.getenv("METROLIST_APPLICATION_ID")?.takeIf { it.isNotBlank() }
-val appNameOverride = System.getenv("METROLIST_APP_NAME")?.takeIf { it.isNotBlank() }
+// Keep Meld's Room database namespace untouched while giving Ditch its own side-by-side applicationId.
+val baseApplicationId = "com.ditch.music"
+val applicationIdOverride =
+    (System.getenv("DITCH_APPLICATION_ID") ?: System.getenv("METROLIST_APPLICATION_ID"))
+        ?.takeIf { it.isNotBlank() }
+val appNameOverride =
+    (System.getenv("DITCH_APP_NAME") ?: System.getenv("METROLIST_APP_NAME"))
+        ?.takeIf { it.isNotBlank() }
 val buildCommit =
-    System.getenv("METROLIST_BUILD_COMMIT")
+    (System.getenv("DITCH_BUILD_COMMIT") ?: System.getenv("METROLIST_BUILD_COMMIT"))
         ?.trim()
         ?.takeIf { it.matches(Regex("[0-9a-fA-F]{7,40}")) }
         ?.take(7)
@@ -33,19 +39,21 @@ plugins {
 }
 
 android {
+    // CRITICAL: Preserve "com.metrolist.music" namespace so Meld's InternalDatabase (v41),
+    // DAOs, Entities, and backup .db restore remain 100% compatible with zero data loss.
     namespace = "com.metrolist.music"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = applicationIdOverride ?: "com.meld.app"
+        applicationId = applicationIdOverride ?: baseApplicationId
         minSdk = 26
         targetSdk = 36
         versionCode = 30
-        versionName = "0.9.2.2"
+        versionName = "0.9.2.2-ditch.1"
         val baseVersionName = requireNotNull(versionName)
         buildConfigField("String", "BASE_VERSION_NAME", "\"$baseVersionName\"")
         buildCommit?.let { versionName = "$baseVersionName+$it" }
-        resValue("string", "app_name", appNameOverride ?: "Meld")
+        resValue("string", "app_name", appNameOverride ?: "Ditch")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -63,11 +71,9 @@ android {
         buildConfigField("String", "ARCHITECTURE", "\"universal\"")
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
 
-        // Crash reporting target: GitHub repo (owner/name) where Issues are created,
-        // and a fine-grained PAT with issues:write scoped to that repo only.
-        // Both must be present at build time for reporting to be active at runtime.
+        // Point crash reporting to Ditch's GitHub repository instead of upstream Meld.
         val crashRepo = localProperties.getProperty("CRASH_REPORT_REPO")
-            ?: System.getenv("CRASH_REPORT_REPO") ?: "francescograzioso/Meld"
+            ?: System.getenv("CRASH_REPORT_REPO") ?: "goutamverma802-art/Ditch"
         val crashToken = localProperties.getProperty("CRASH_REPORT_TOKEN")
             ?: System.getenv("CRASH_REPORT_TOKEN") ?: ""
         buildConfigField("String", "CRASH_REPORT_REPO", "\"$crashRepo\"")
@@ -76,7 +82,7 @@ android {
 
     flavorDimensions += listOf("variant")
     productFlavors {
-        // FOSS - Updater, but no gcast
+        // FOSS - Default target flavor for Ditch (no Google Cast)
         create("foss") {
             dimension = "variant"
             isDefault = true
@@ -146,7 +152,7 @@ android {
             }
             isDebuggable = true
             if (appNameOverride == null) {
-                resValue("string", "app_name", "Meld Debug")
+                resValue("string", "app_name", "Ditch Debug")
             }
             signingConfig =
                 if (workflowDebugKeystoreFile != null) {
@@ -191,9 +197,6 @@ android {
         warningsAsErrors = false
         abortOnError = false
         checkDependencies = false
-        // Lint never gated anything here (abortOnError = false), so the
-        // lintVital pass that assembleRelease implicitly triggers was pure
-        // build time. Run lint on demand with ./gradlew :app:lintGmsRelease.
         checkReleaseBuilds = false
     }
 
@@ -256,12 +259,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
     }
 }
 
-// Android provides org.json as a platform API (/apex/com.android.art/javalib/core-libart.jar).
-// The standalone org.json:json artefact bundles an older Apache Harmony copy of JSONArray that
-// contains an internal `myArrayList` field absent from the platform class.  Without obfuscation
-// R8 inlines against this internal field; at runtime the platform class is resolved instead,
-// producing a NoSuchFieldError.  Excluding the artefact globally ensures only the platform
-// class is ever referenced.
 configurations.configureEach {
     exclude(group = "org.json", module = "json")
 }
@@ -321,13 +318,11 @@ dependencies {
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
-    // Musixmatch's provider builds its own client on the CIO engine.
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.client.encoding)
     implementation(libs.ktor.serialization.json)
 
-    // Protobuf for message serialization (lite version for Android)
     implementation(libs.protobuf.javalite)
     implementation(libs.protobuf.kotlin.lite)
 
@@ -340,3 +335,4 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.ktor.client.mock)
 }
+```
