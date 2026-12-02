@@ -1,3 +1,4 @@
+
 /**
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
@@ -21,10 +22,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.dialog
 import androidx.navigation.navArgument
 import com.metrolist.music.constants.DarkModeKey
 import com.metrolist.music.constants.PureBlackKey
+import com.metrolist.music.ditch.icons.DitchIconPickerScreen
+import com.metrolist.music.ui.screens.album.SpotifyAlbumScreen
 import com.metrolist.music.ui.screens.artist.ArtistAlbumsScreen
 import com.metrolist.music.ui.screens.artist.ArtistItemsScreen
 import com.metrolist.music.ui.screens.artist.ArtistScreen
@@ -32,13 +34,12 @@ import com.metrolist.music.ui.screens.artist.ArtistSongsScreen
 import com.metrolist.music.ui.screens.equalizer.EqScreen
 import com.metrolist.music.ui.screens.equalizer.wizard.WizardScreen
 import com.metrolist.music.ui.screens.library.LibraryScreen
+import com.metrolist.music.ui.screens.library.SpotifyFolderScreen
 import com.metrolist.music.ui.screens.playlist.AutoPlaylistScreen
 import com.metrolist.music.ui.screens.playlist.CachePlaylistScreen
 import com.metrolist.music.ui.screens.playlist.LocalPlaylistScreen
 import com.metrolist.music.ui.screens.playlist.OnlinePlaylistScreen
 import com.metrolist.music.ui.screens.playlist.SpotifyLikedSongsScreen
-import com.metrolist.music.ui.screens.album.SpotifyAlbumScreen
-import com.metrolist.music.ui.screens.library.SpotifyFolderScreen
 import com.metrolist.music.ui.screens.playlist.SpotifyPlaylistScreen
 import com.metrolist.music.ui.screens.playlist.TopPlaylistScreen
 import com.metrolist.music.ui.screens.podcast.OnlinePodcastScreen
@@ -54,10 +55,10 @@ import com.metrolist.music.ui.screens.settings.BackupAndRestore
 import com.metrolist.music.ui.screens.settings.ContentSettings
 import com.metrolist.music.ui.screens.settings.DarkMode
 import com.metrolist.music.ui.screens.settings.PlayerSettings
-import com.metrolist.music.ui.screens.settings.SponsorBlockSettings
 import com.metrolist.music.ui.screens.settings.PrivacySettings
 import com.metrolist.music.ui.screens.settings.RomanizationSettings
 import com.metrolist.music.ui.screens.settings.SettingsScreen
+import com.metrolist.music.ui.screens.settings.SponsorBlockSettings
 import com.metrolist.music.ui.screens.settings.StorageSettings
 import com.metrolist.music.ui.screens.settings.ThemeScreen
 import com.metrolist.music.ui.screens.settings.UpdaterScreen
@@ -97,7 +98,7 @@ fun NavGraphBuilder.navigationBuilder(
             }
         SearchScreen(
             pureBlack = pureBlack,
-            savedStateHandle = backStackEntry.savedStateHandle
+            savedStateHandle = backStackEntry.savedStateHandle,
         )
     }
 
@@ -184,9 +185,8 @@ fun NavGraphBuilder.navigationBuilder(
         },
     ) { backStackEntry ->
         OnlineSearchResult(
-            savedStateHandle = backStackEntry.savedStateHandle
+            savedStateHandle = backStackEntry.savedStateHandle,
         )
-
     }
 
     composable(
@@ -364,6 +364,11 @@ fun NavGraphBuilder.navigationBuilder(
         SettingsScreen(navController, latestVersionName)
     }
 
+    // Ditch Dynamic 34-slot Vinyl App Icon Switcher + Custom '+' Shortcut
+    composable("settings/ditch_icon") {
+        DitchIconPickerScreen(onBack = { navController.popBackStack() })
+    }
+
     composable("settings/appearance") {
         AppearanceSettings(navController, snackbarHostState)
     }
@@ -471,15 +476,10 @@ fun NavGraphBuilder.navigationBuilder(
     ) { backStack ->
         val rawUri = backStack.arguments?.getString("folderUri").orEmpty()
         val rawName = backStack.arguments?.getString("name")
-        // Both args were URL-encoded by the caller (URI contains ':' and '/'; name
-        // can contain spaces or unicode). Decode here so we hand the unmodified
-        // values to the API and the AppBar.
         val folderUri = java.net.URLDecoder.decode(rawUri, Charsets.UTF_8.name())
         val folderName = rawName?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8.name()) }
         SpotifyFolderScreen(navController, folderUri, folderName)
     }
-
-    // Upstream replaced the in-app Discord login screen with DiscordOAuthActivity.
 
     composable("settings/updater") {
         UpdaterScreen(navController)
