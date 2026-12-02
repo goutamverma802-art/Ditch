@@ -1,4 +1,4 @@
-```kotlin
+
 package com.metrolist.music.ditch.icons
 
 import android.graphics.BitmapFactory
@@ -382,4 +382,4 @@ private fun BackArrowGlyph(tint: Color) {
         drawLine(tint, Offset(size.width * 0.48f, size.height * 0.76f), Offset(size.width * 0.22f, cy), stroke, StrokeCap.Round)
     }
 }
-```
+
