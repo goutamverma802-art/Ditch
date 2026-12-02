@@ -21,6 +21,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Generate 34 Ditch Launcher Icons
+        run: python3 scripts/setup_ditch_icons.py
+
       - name: Generate Debug Keystore
         run: |
           mkdir -p ~/.android
