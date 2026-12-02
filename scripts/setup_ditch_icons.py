@@ -1,4 +1,4 @@
-```python
+
 #!/usr/bin/env python3
 """
 Generates all 34 adaptive launcher icons (ic_ditch_icon_01 .. ic_ditch_icon_34)
@@ -162,4 +162,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-```
+
