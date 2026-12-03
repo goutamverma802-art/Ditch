@@ -1,4 +1,4 @@
-```python
+
 #!/usr/bin/env python3
 """
 Ditch Music (com.ditch.music) — Part 6b:
