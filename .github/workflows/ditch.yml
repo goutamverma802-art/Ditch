@@ -41,7 +41,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Automated Ditch Builder Pipeline (Parts 1-10)
+      - name: Run Automated Ditch Builder Pipeline (Parts 1-11)
         run: |
           python3 scripts/1_build_ditch_branding_icons.py
           python3 scripts/2_build_ditch_liquid_glass.py
@@ -57,6 +57,7 @@ jobs:
           python3 scripts/9a_v4_ui_glass_polish.py
           python3 scripts/9b_v4_offline_flac_repo.py
           python3 scripts/10_fix_v4_compile.py
+          python3 scripts/11_hotfix.py
 
       - name: Generate Release Keystore & Sign Config
         run: |
