@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 KT = ROOT / "app/src/main/kotlin/com/metrolist/music"
 
-def hoist_imports_and_file_annotations(text: str, extra_imports=None) -> str:
+def hoist_clean(text: str, extra_imports=None) -> str:
     lines = text.splitlines()
     file_annots = []
     pkg_line = ""
@@ -37,23 +37,41 @@ def hoist_imports_and_file_annotations(text: str, extra_imports=None) -> str:
 
 ms = KT / "playback/MusicService.kt"
 if ms.exists():
-    ms.write_text(hoist_imports_and_file_annotations(ms.read_text(encoding="utf-8")), encoding="utf-8")
+    ms.write_text(hoist_clean(ms.read_text(encoding="utf-8")), encoding="utf-8")
     print("[FIXED] MusicService.kt")
 
 mg = KT / "ui/ditch/glass/MornyeGlassUiExperience.kt"
 if mg.exists():
-    mg.write_text(
-        hoist_imports_and_file_annotations(
-            mg.read_text(encoding="utf-8"),
-            extra_imports=["import androidx.compose.material.icons.Icons"]
-        ),
-        encoding="utf-8"
+    raw = mg.read_text(encoding="utf-8")
+    # Remove any stray standalone ')' or broken import remnant lines at top-level
+    fixed_lines = []
+    for ln in raw.splitlines():
+        st = ln.strip()
+        if st in (")", "},", ");"):
+            continue
+        fixed_lines.append(ln)
+    raw = "\n".join(fixed_lines)
+    raw = hoist_clean(
+        raw,
+        extra_imports=[
+            "import androidx.compose.material.icons.Icons",
+            "import androidx.compose.material.icons.rounded.*",
+            "import androidx.compose.material.icons.automirrored.rounded.*",
+        ]
     )
+    mg.write_text(raw, encoding="utf-8")
     print("[FIXED] MornyeGlassUiExperience.kt")
 
 ss = KT / "ui/screens/settings/SettingsScreen.kt"
 if ss.exists():
     src = ss.read_text(encoding="utf-8")
+    # Strip any broken injected DitchUiEngineSelectorCard item block cleanly
+    src = re.sub(
+        r'item\s*\(\s*key\s*=\s*"ditch_ui_engine_top"\s*\)\s*\{.*?\n\s*\}',
+        '',
+        src,
+        flags=re.DOTALL
+    )
     cleaned = []
     skip = False
     for line in src.splitlines():
@@ -64,23 +82,10 @@ if ss.exists():
             if ")" in line:
                 skip = False
             continue
+        if line.strip() == ")" and cleaned and "item(" in cleaned[-1]:
+            continue
         cleaned.append(line)
     src = "\n".join(cleaned)
-    src = hoist_imports_and_file_annotations(
-        src,
-        extra_imports=[
-            "import androidx.compose.foundation.layout.fillMaxWidth",
-            "import androidx.compose.ui.Modifier",
-            "import com.metrolist.music.constants.LocalDitchUiEngine",
-            "import com.metrolist.music.ui.screens.ditch.DitchUiEngineSelectorCard",
-        ]
-    )
-    if "DitchUiEngineSelectorCard(" not in src:
-        src = re.sub(
-            r'(LazyColumn\s*\([^{]*\{)',
-            r'\1\n        item(key = "ditch_ui_engine_top") {\n            DitchUiEngineSelectorCard(\n                useLiquidGlass = LocalDitchUiEngine.current.isGlassEnabled,\n                modifier = Modifier.fillMaxWidth()\n            )\n        }',
-            src,
-            count=1
-        )
+    src = hoist_clean(src)
     ss.write_text(src, encoding="utf-8")
     print("[FIXED] SettingsScreen.kt")
