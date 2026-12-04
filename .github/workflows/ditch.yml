@@ -49,6 +49,7 @@ jobs:
           python3 scripts/3b_build_ditch_hires_analyzer.py
           python3 scripts/4_build_ditch_offline_storage.py
           python3 scripts/ditch_v4_master.py
+          python3 scripts/13_final_polish.py
 
       - name: Generate Release Keystore & Sign Config
         run: |
