@@ -50,6 +50,7 @@ jobs:
           python3 scripts/4_build_ditch_offline_storage.py
           python3 scripts/ditch_v4_master.py
           python3 scripts/13_final_polish.py
+          python3 scripts/14_fix_nav_ref.py
 
       - name: Generate Release Keystore & Sign Config
         run: |
