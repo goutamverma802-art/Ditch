@@ -1,4 +1,4 @@
-
+```python
 #!/usr/bin/env python3
 """
 Ditch Music (com.ditch.music) — Part 25: Clean V7 Surgical UI, Queue & Menu Master
@@ -632,11 +632,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.music.R
 import com.metrolist.music.constants.MornyeDownloadFormat
+import com.metrolist.music.constants.MornyeDownloadFormatKey
 import com.metrolist.music.ditch.mornye.MornyeLosslessDownloader
 import com.metrolist.music.ditch.mornye.MornyeRepositoryManager
+import com.metrolist.music.utils.dataStore
+import kotlinx.coroutines.launch
 
 /**
  * Mandatory two-step frosted-glass download dialog for user-configured sources:
@@ -644,8 +648,11 @@ import com.metrolist.music.ditch.mornye.MornyeRepositoryManager
  *   Step 2: Select Audio Quality (`24-bit Hi-Res FLAC`, `16-bit CD FLAC`, `320kbps High Quality`).
  */
 @Composable
-fun MornyeSourcePickerDialog() {
+fun MornyeSourcePickerDialog(
+    onSelectSource: ((sourceId: String, selectedFormat: String) -> Unit)? = null,
+) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val pending by MornyeLosslessDownloader.sourcePickerPrompt.collectAsStateWithLifecycle()
     val task = pending ?: return
 
@@ -666,6 +673,23 @@ fun MornyeSourcePickerDialog() {
     var step by remember(task.trackId) { mutableIntStateOf(0) }
     var chosenSourceId by remember(task.trackId) { mutableStateOf<String?>(null) }
     var chosenSourceLabel by remember(task.trackId) { mutableStateOf("Auto (Best Available)") }
+
+    val dispatchSelectedQuality: (MornyeDownloadFormat) -> Unit = { fmt ->
+        if (onSelectSource != null) {
+            MornyeLosslessDownloader.dismissSourcePicker()
+            onSelectSource(chosenSourceId ?: "auto", fmt.name)
+        } else {
+            scope.launch {
+                ctx.dataStore.edit { prefs ->
+                    prefs[MornyeDownloadFormatKey] = fmt.name
+                }
+                MornyeLosslessDownloader.confirmSourceAndDownload(
+                    context = ctx,
+                    preferredSourceId = chosenSourceId,
+                )
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = { MornyeLosslessDownloader.dismissSourcePicker() },
@@ -737,37 +761,19 @@ fun MornyeSourcePickerDialog() {
                         title = "24-bit Hi-Res FLAC",
                         subtitle = "Studio master lossless (HI_RES_LOSSLESS)",
                         badge = "24-BIT",
-                        onClick = {
-                            MornyeLosslessDownloader.confirmSourceAndDownload(
-                                context = ctx,
-                                preferredSourceId = chosenSourceId,
-                                selectedFormat = MornyeDownloadFormat.FLAC_24_BIT,
-                            )
-                        },
+                        onClick = { dispatchSelectedQuality(MornyeDownloadFormat.FLAC_24_BIT) },
                     )
                     V7PickerOptionCard(
                         title = "16-bit CD FLAC",
                         subtitle = "Bit-perfect 44.1 kHz lossless (LOSSLESS)",
                         badge = "16-BIT",
-                        onClick = {
-                            MornyeLosslessDownloader.confirmSourceAndDownload(
-                                context = ctx,
-                                preferredSourceId = chosenSourceId,
-                                selectedFormat = MornyeDownloadFormat.FLAC_16_BIT,
-                            )
-                        },
+                        onClick = { dispatchSelectedQuality(MornyeDownloadFormat.FLAC_16_BIT) },
                     )
                     V7PickerOptionCard(
                         title = "320kbps High Quality",
                         subtitle = "Compact high-bitrate stream (HIGH)",
                         badge = "320K",
-                        onClick = {
-                            MornyeLosslessDownloader.confirmSourceAndDownload(
-                                context = ctx,
-                                preferredSourceId = chosenSourceId,
-                                selectedFormat = MornyeDownloadFormat.FLAC_AUTO_BEST,
-                            )
-                        },
+                        onClick = { dispatchSelectedQuality(MornyeDownloadFormat.FLAC_AUTO_BEST) },
                     )
                 }
             }
