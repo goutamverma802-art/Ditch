@@ -1,4 +1,4 @@
-
+```python
 #!/usr/bin/env python3
 """
 Ditch Music (com.ditch.music) — Part 23: Option B Player, Queue & SFLX JS Engine
@@ -387,7 +387,7 @@ object MornyeJsExtensionEngine {
         val escapedScript = JSONObject.quote(scriptCode)
         val escapedCallId = JSONObject.quote(callId)
         val escapedQuery = JSONObject.quote(queryJson)
-        return """
+        return __KT_TQ__
             (function() {
                 var callId = $escapedCallId;
                 var query = JSON.parse($escapedQuery);
@@ -470,7 +470,7 @@ object MornyeJsExtensionEngine {
                     }
                 })();
             })();
-        """.trimIndent()
+        __KT_TQ__.trimIndent()
     }
 
     private fun extractStreamUrlFromJsResult(raw: String): String? = runCatching {
@@ -503,7 +503,7 @@ object MornyeJsExtensionEngine {
         return null
     }
 }
-"""
+""".replace("__KT_TQ__", '"""')
 
 
 # ---------------------------------------------------------------------------
