@@ -59,6 +59,7 @@ jobs:
           python3 scripts/21_fix_flac_and_menu.py
           python3 scripts/22_dedup_music_service.py
           python3 scripts/23_option_b_player_and_sflx.py
+          python3 scripts/24_fix_open_picker.py
 
       - name: Generate Release Keystore & Sign Config
         run: |
