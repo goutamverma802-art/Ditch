@@ -1,4 +1,4 @@
-
+```python
 #!/usr/bin/env python3
 """
 Ditch Music (com.ditch.music) — Part 23: Option B Player, Queue & SFLX JS Engine
@@ -826,6 +826,129 @@ def patch_glass_ui_option_b(base_kt: Path, dry_run: bool, stats: Dict[str, int])
 # 4. Patch PlayerMenu.kt (Top Volume Slider + Restored Add to Spotify + Scrollable Sleep Timer)
 # ---------------------------------------------------------------------------
 
+SELF_CONTAINED_SLEEP_DIALOG_KT = r"""    // >>> DITCH_SELF_CONTAINED_SLEEP_TIMER_DIALOG
+    var showDitchSleepPicker by remember { mutableStateOf(false) }
+    if (showDitchSleepPicker) {
+        val ditchSleepCtx = LocalContext.current
+        val ditchSleepConn = LocalPlayerConnection.current
+        val ditchSleepRemainingMs by DitchSleepTimerManager.remainingMs.collectAsStateWithLifecycle()
+        var ditchCustomMins by rememberSaveable { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showDitchSleepPicker = false },
+            containerColor = Color(0xFF141922),
+            titleContentColor = Color.White,
+            textContentColor = Color.White.copy(alpha = 0.85f),
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Sleep Timer", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (ditchSleepRemainingMs > 0L) {
+                        Text(
+                            text = "Active countdown: ${DitchSleepTimerManager.formatRemaining(ditchSleepRemainingMs)}",
+                            color = Color(0xFF1A8CFF),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(15, 30, 45, 60).forEach { mins ->
+                            OutlinedButton(
+                                onClick = {
+                                    ditchSleepConn?.let { DitchSleepTimerManager.start(mins, it) }
+                                    Toast.makeText(ditchSleepCtx, "Sleep timer set for $mins min", Toast.LENGTH_SHORT).show()
+                                    showDitchSleepPicker = false
+                                    onDismiss()
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("${mins}m", color = Color.White, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = ditchCustomMins,
+                        onValueChange = { ditchCustomMins = it.filter(Char::isDigit).take(3) },
+                        label = { Text("Custom minutes") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = (ditchCustomMins.toIntOrNull() ?: 0) > 0,
+                    onClick = {
+                        val m = ditchCustomMins.toIntOrNull() ?: return@Button
+                        ditchSleepConn?.let { DitchSleepTimerManager.start(m, it) }
+                        Toast.makeText(ditchSleepCtx, "Sleep timer set for $m min", Toast.LENGTH_SHORT).show()
+                        showDitchSleepPicker = false
+                        onDismiss()
+                    },
+                ) { Text("Start") }
+            },
+            dismissButton = {
+                Row {
+                    if (ditchSleepRemainingMs > 0L) {
+                        TextButton(onClick = {
+                            DitchSleepTimerManager.cancel()
+                            showDitchSleepPicker = false
+                            onDismiss()
+                        }) { Text("Turn Off", color = Color(0xFFFF6B6B)) }
+                    }
+                    TextButton(onClick = { showDitchSleepPicker = false }) { Text("Close") }
+                }
+            },
+        )
+    }
+    // <<< DITCH_SELF_CONTAINED_SLEEP_TIMER_DIALOG
+"""
+
+
+def strip_broken_sleep_timer_dialog_calls(src: str) -> str:
+    """Removes any stale DitchSleepTimerDialog(...) or prior injected blocks from PlayerMenu.kt."""
+    b_tag = "// >>> DITCH_SELF_CONTAINED_SLEEP_TIMER_DIALOG"
+    e_tag = "// <<< DITCH_SELF_CONTAINED_SLEEP_TIMER_DIALOG"
+    if b_tag in src and e_tag in src:
+        src = re.sub(rf"\n?[ \t]*{re.escape(b_tag)}.*?{re.escape(e_tag)}\n?", "\n", src, flags=re.DOTALL)
+
+    # Remove any `if (showDitchSleepPicker) { ... DitchSleepTimerDialog ... }` block
+    idx = 0
+    while True:
+        m = re.search(r"if\s*\(\s*showDitchSleepPicker\s*\)\s*\{", src[idx:])
+        if not m:
+            break
+        abs_start = idx + m.start()
+        brace_open = idx + m.end() - 1
+        brace_end = find_matching_delim(src, brace_open, "{", "}")
+        if brace_end == -1:
+            break
+        block = src[abs_start:brace_end]
+        if "DitchSleepTimerDialog" in block:
+            src = src[:abs_start] + src[brace_end:]
+            idx = abs_start
+        else:
+            idx = brace_end
+
+    # Remove any remaining standalone `DitchSleepTimerDialog(...)` calls
+    idx = 0
+    while True:
+        pos = src.find("DitchSleepTimerDialog(", idx)
+        if pos == -1:
+            break
+        paren_open = pos + len("DitchSleepTimerDialog")
+        paren_end = find_matching_delim(src, paren_open, "(", ")")
+        if paren_end == -1:
+            break
+        src = src[:pos] + src[paren_end:]
+        idx = pos
+
+    # Remove any stray `var showDitchSleepPicker` declarations so only our top-level PlayerMenu var exists
+    src = re.sub(r"(?m)^[ \t]*var\s+showDitchSleepPicker\b[^\n]*\n?", "", src)
+    return src
+
+
 def patch_player_menu_option_b(base_kt: Path, res_dir: Path, dry_run: bool, stats: Dict[str, int]) -> None:
     v23_strings = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -842,9 +965,23 @@ def patch_player_menu_option_b(base_kt: Path, res_dir: Path, dry_run: bool, stat
         return
 
     s = pm_file.read_text(encoding="utf-8")
+    s = strip_broken_sleep_timer_dialog_calls(s)
+
+    # Inject `var showDitchSleepPicker` + self-contained Compose AlertDialog at the top of `fun PlayerMenu(...) {`
+    pm_match = re.search(r"\bfun\s+PlayerMenu\s*\(", s)
+    if pm_match:
+        sig_end = find_matching_delim(s, pm_match.end() - 1, "(", ")")
+        body_open = s.find("{", sig_end) if sig_end != -1 else -1
+        if body_open != -1:
+            s = s[: body_open + 1] + "\n" + SELF_CONTAINED_SLEEP_DIALOG_KT + s[body_open + 1 :]
 
     # Ensure Sleep Timer is inside the scrollable NewActionGrid / GridMenu next to Add to Spotify
-    if "DitchSleepTimerManager.openPicker()" not in s:
+    # (Skip adding a duplicate if an action already triggers showDitchSleepPicker or DitchSleepTimerManager)
+    has_sleep_trigger = (
+        "showDitchSleepPicker = true" in s
+        or "DitchSleepTimerManager.openPicker()" in s
+    )
+    if not has_sleep_trigger:
         inserted = False
         if "NewAction(" in s:
             matches = list(re.finditer(r"\bNewAction\s*\(", s))
@@ -867,8 +1004,7 @@ def patch_player_menu_option_b(base_kt: Path, res_dir: Path, dry_run: bool, stat
                     "            },\n"
                     "            text = stringResource(R.string.ditch_sleep_timer),\n"
                     "            onClick = {\n"
-                    "                onDismiss()\n"
-                    "                DitchSleepTimerManager.openPicker()\n"
+                    "                showDitchSleepPicker = true\n"
                     "            },\n"
                     "        )"
                 )
@@ -898,8 +1034,7 @@ def patch_player_menu_option_b(base_kt: Path, res_dir: Path, dry_run: bool, stat
                     "            icon = R.drawable.ic_ditch_bedtime,\n"
                     "            title = R.string.ditch_sleep_timer,\n"
                     "        ) {\n"
-                    "            onDismiss()\n"
-                    "            DitchSleepTimerManager.openPicker()\n"
+                    "            showDitchSleepPicker = true\n"
                     "        }"
                 )
                 s = s[:target_end] + sleep_grid + s[target_end:]
@@ -907,8 +1042,36 @@ def patch_player_menu_option_b(base_kt: Path, res_dir: Path, dry_run: bool, stat
     s = normalize_kt_header(
         s,
         (
+            "android.widget.Toast",
+            "androidx.compose.foundation.layout.Arrangement",
+            "androidx.compose.foundation.layout.Column",
+            "androidx.compose.foundation.layout.PaddingValues",
+            "androidx.compose.foundation.layout.Row",
+            "androidx.compose.foundation.layout.fillMaxWidth",
+            "androidx.compose.foundation.shape.RoundedCornerShape",
+            "androidx.compose.foundation.text.KeyboardOptions",
+            "androidx.compose.material3.AlertDialog",
+            "androidx.compose.material3.Button",
+            "androidx.compose.material3.OutlinedButton",
+            "androidx.compose.material3.OutlinedTextField",
+            "androidx.compose.material3.Text",
+            "androidx.compose.material3.TextButton",
+            "androidx.compose.runtime.getValue",
+            "androidx.compose.runtime.mutableStateOf",
+            "androidx.compose.runtime.remember",
+            "androidx.compose.runtime.saveable.rememberSaveable",
+            "androidx.compose.runtime.setValue",
+            "androidx.compose.ui.Modifier",
+            "androidx.compose.ui.graphics.Color",
+            "androidx.compose.ui.platform.LocalContext",
             "androidx.compose.ui.res.painterResource",
             "androidx.compose.ui.res.stringResource",
+            "androidx.compose.ui.text.font.FontWeight",
+            "androidx.compose.ui.text.input.KeyboardType",
+            "androidx.compose.ui.unit.dp",
+            "androidx.compose.ui.unit.sp",
+            "androidx.lifecycle.compose.collectAsStateWithLifecycle",
+            "com.metrolist.music.LocalPlayerConnection",
             "com.metrolist.music.ditch.playback.DitchSleepTimerManager",
         ),
     )
