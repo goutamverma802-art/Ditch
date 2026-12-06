@@ -41,7 +41,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Clean Consolidated Ditch Option B Pipeline
+      - name: Run Clean Consolidated Ditch V7 Pipeline
         run: |
           python3 scripts/1_build_ditch_branding_icons.py
           python3 scripts/2_build_ditch_liquid_glass.py
@@ -60,6 +60,7 @@ jobs:
           python3 scripts/22_dedup_music_service.py
           python3 scripts/23_option_b_player_and_sflx.py
           python3 scripts/24_fix_open_picker.py
+          python3 scripts/25_clean_v7_master.py
 
       - name: Generate Release Keystore & Sign Config
         run: |
