@@ -57,6 +57,7 @@ jobs:
           python3 scripts/19_surgical_v6.py
           python3 scripts/20_fix_v6_crash_and_quality.py
           python3 scripts/21_fix_flac_and_menu.py
+          python3 scripts/22_dedup_music_service.py
 
       - name: Generate Release Keystore & Sign Config
         run: |
