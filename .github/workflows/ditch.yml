@@ -62,6 +62,7 @@ jobs:
           python3 scripts/24_fix_open_picker.py
           python3 scripts/25_clean_v7_master.py
           python3 scripts/26_fix_source_picker_param.py
+          python3 scripts/27_true_tidal_and_menu_fix.py
 
       - name: Generate Release Keystore & Sign Config
         run: |
